@@ -185,6 +185,19 @@ locals {
       oidc_bucket_domain_name = aws_s3_bucket.oac_oidc.bucket_regional_domain_name
       cert_manager_policy_arn = module.cert_manager_policy["cert_manager_policy_bu_ist_demo_workload0"].policy_arn
     })
+    se_prod_hub = merge(local.openshift_oidc_cluster_defaults, {
+      cluster_name            = "se-prod-hub"
+      oidc_bucket_domain_name = aws_s3_bucket.oac_oidc.bucket_regional_domain_name
+      cert_manager_policy_arn = module.cert_manager_policy["cert_manager_policy_se_prod_hub"].policy_arn
+      # external-dns reads its access key where the iam-user module stores it.
+      eso_readable_secret_prefixes = [
+        "iam-user/se-prod-hub-external-dns/",
+      ]
+      # HyperShift's kubeconfig and etcd encryption key for each hosted cluster.
+      eso_writable_secret_prefixes = [
+        "cluster/se-prod-hub/hostedcluster/",
+      ]
+    })
   }
 }
 

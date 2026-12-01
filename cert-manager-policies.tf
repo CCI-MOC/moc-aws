@@ -134,6 +134,16 @@ locals {
       policy_name        = "cert-manager-bu-ist-demo-workload0-int-massopen-cloud"
       policy_description = "modify records in hcp.bu-ist-demo.int.massopen.cloud for dns01 challenges"
     }
+    "cert_manager_policy_se_prod_hub" = {
+      cluster_subdomain  = "hub.se.massopen.cloud"
+      zone_name          = "se.massopen.cloud"
+      policy_name        = "cert-manager-hub-se-massopen-cloud"
+      policy_description = "modify records in hub.se.massopen.cloud for dns01 challenges."
+      additional_zone_names = [
+        "hcp.hub.se.massopen.cloud",
+        "hcp-int.hub.se.massopen.cloud"
+      ]
+    }
   }
 }
 
