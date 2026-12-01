@@ -20,6 +20,11 @@ module "administrator_access" {
       principal_type = "GROUP"
       target_id      = var.aws_account_id_secondary
     }
+    moc_aws_secondary_admins = {
+      principal_id   = aws_identitystore_group.this["moc-aws-secondary-admins"].group_id
+      principal_type = "GROUP"
+      target_id      = var.aws_account_id_secondary
+    }
   }
 }
 
