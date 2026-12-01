@@ -18,6 +18,7 @@ locals {
     "dizzy-ext.int.massopen.cloud"           = "For dizzy hcp external services"
     "hcp.bu-ist-demo.int.massopen.cloud"     = "For BU IST demo infra hosted cluster external services"
     "hcp-int.bu-ist-demo.int.massopen.cloud" = "For BU IST demo infra hosted cluster internal services"
+    "se.massopen.cloud"                      = "For prod SE compliant clusters"
   }
 }
 
@@ -203,4 +204,29 @@ resource "aws_route53_record" "hcp-bu-ist-demo-wildcard" {
   type    = "A"
   ttl     = 300
   records = ["129.10.5.111"]
+}
+
+# se-prod-hub (MOC-issues #673)
+resource "aws_route53_record" "se-prod-hub-api" {
+  zone_id = aws_route53_zone.this["se.massopen.cloud"].zone_id
+  name    = "api.hub.se.massopen.cloud"
+  type    = "A"
+  ttl     = 300
+  records = ["10.20.33.11"]
+}
+
+resource "aws_route53_record" "se-prod-hub-api-int" {
+  zone_id = aws_route53_zone.this["se.massopen.cloud"].zone_id
+  name    = "api-int.hub.se.massopen.cloud"
+  type    = "A"
+  ttl     = 300
+  records = ["10.20.33.11"]
+}
+
+resource "aws_route53_record" "se-prod-hub-apps-wildcard" {
+  zone_id = aws_route53_zone.this["se.massopen.cloud"].zone_id
+  name    = "*.apps.hub.se.massopen.cloud"
+  type    = "A"
+  ttl     = 300
+  records = ["10.20.33.12"]
 }
