@@ -26,7 +26,9 @@
 | <a name="module_external_dns_policy_dizzy_ext"></a> [external\_dns\_policy\_dizzy\_ext](#module\_external\_dns\_policy\_dizzy\_ext) | ./modules/iam-policy/route53-single-zone | n/a |
 | <a name="module_external_dns_policy_dizzy_int"></a> [external\_dns\_policy\_dizzy\_int](#module\_external\_dns\_policy\_dizzy\_int) | ./modules/iam-policy/route53-single-zone | n/a |
 | <a name="module_external_dns_policy_hcp_bu_ist_demo_infra_int_massopen"></a> [external\_dns\_policy\_hcp\_bu\_ist\_demo\_infra\_int\_massopen](#module\_external\_dns\_policy\_hcp\_bu\_ist\_demo\_infra\_int\_massopen) | ./modules/iam-policy/route53-single-zone | n/a |
+| <a name="module_external_dns_policy_hcp_hub_se_massopen"></a> [external\_dns\_policy\_hcp\_hub\_se\_massopen](#module\_external\_dns\_policy\_hcp\_hub\_se\_massopen) | ./modules/iam-policy/route53-single-zone | n/a |
 | <a name="module_external_dns_policy_hcp_int_bu_ist_demo_infra_int_massopen"></a> [external\_dns\_policy\_hcp\_int\_bu\_ist\_demo\_infra\_int\_massopen](#module\_external\_dns\_policy\_hcp\_int\_bu\_ist\_demo\_infra\_int\_massopen) | ./modules/iam-policy/route53-single-zone | n/a |
+| <a name="module_external_dns_policy_hcp_int_hub_se_massopen"></a> [external\_dns\_policy\_hcp\_int\_hub\_se\_massopen](#module\_external\_dns\_policy\_hcp\_int\_hub\_se\_massopen) | ./modules/iam-policy/route53-single-zone | n/a |
 | <a name="module_external_dns_policy_hcp_int_nist_int_massopen"></a> [external\_dns\_policy\_hcp\_int\_nist\_int\_massopen](#module\_external\_dns\_policy\_hcp\_int\_nist\_int\_massopen) | ./modules/iam-policy/route53-single-zone | n/a |
 | <a name="module_external_dns_policy_hcp_int_oac_int_massopen"></a> [external\_dns\_policy\_hcp\_int\_oac\_int\_massopen](#module\_external\_dns\_policy\_hcp\_int\_oac\_int\_massopen) | ./modules/iam-policy/route53-single-zone | n/a |
 | <a name="module_external_dns_policy_hcp_int_oac_massopen"></a> [external\_dns\_policy\_hcp\_int\_oac\_massopen](#module\_external\_dns\_policy\_hcp\_int\_oac\_massopen) | ./modules/iam-policy/route53-single-zone | n/a |
@@ -80,6 +82,7 @@
 | [aws_route53_record.se-prod-hub-api](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route53_record) | resource |
 | [aws_route53_record.se-prod-hub-api-int](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route53_record) | resource |
 | [aws_route53_record.se-prod-hub-apps-wildcard](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route53_record) | resource |
+| [aws_route53_record.se_prod_hub_delegation](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route53_record) | resource |
 | [aws_route53_zone.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route53_zone) | resource |
 | [aws_s3_bucket.oac_oidc](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket) | resource |
 | [aws_s3_bucket_policy.oac_oidc](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_policy) | resource |

@@ -19,6 +19,8 @@ locals {
     "hcp.bu-ist-demo.int.massopen.cloud"     = "For BU IST demo infra hosted cluster external services"
     "hcp-int.bu-ist-demo.int.massopen.cloud" = "For BU IST demo infra hosted cluster internal services"
     "se.massopen.cloud"                      = "For prod SE compliant clusters"
+    "hcp.hub.se.massopen.cloud"              = "For prod SE hosted cluster external services"
+    "hcp-int.hub.se.massopen.cloud"          = "For prod SE hosted cluster internal services"
   }
 }
 
@@ -229,4 +231,14 @@ resource "aws_route53_record" "se-prod-hub-apps-wildcard" {
   type    = "A"
   ttl     = 300
   records = ["10.20.33.12"]
+}
+
+# SE prod's hosted-cluster DNS zones.
+resource "aws_route53_record" "se_prod_hub_delegation" {
+  for_each = toset(["hcp.hub.se.massopen.cloud", "hcp-int.hub.se.massopen.cloud"])
+  zone_id  = aws_route53_zone.this["se.massopen.cloud"].zone_id
+  name     = each.value
+  type     = "NS"
+  ttl      = 300
+  records  = [for ns in aws_route53_zone.this[each.value].name_servers : "${ns}."]
 }

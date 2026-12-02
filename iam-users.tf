@@ -15,6 +15,8 @@ locals {
     external-dns-hcp-int-nist-int-massopen-cloud              = module.external_dns_policy_hcp_int_nist_int_massopen.policy_arn
     external-dns-hcp-bu-ist-demo-infra-int-massopen-cloud     = module.external_dns_policy_hcp_bu_ist_demo_infra_int_massopen.policy_arn
     external-dns-hcp-int-bu-ist-demo-infra-int-massopen-cloud = module.external_dns_policy_hcp_int_bu_ist_demo_infra_int_massopen.policy_arn
+    external-dns-hcp-hub-se-massopen-cloud                    = module.external_dns_policy_hcp_hub_se_massopen.policy_arn
+    external-dns-hcp-int-hub-se-massopen-cloud                = module.external_dns_policy_hcp_int_hub_se_massopen.policy_arn
   }
 
   iam_users = {
@@ -41,6 +43,12 @@ locals {
         bu-ist-demo-infra-external-dns = "Used by external dns operator on the bu-ist-demo-infra cluster"
       }
       policy_names = ["external-dns-hcp-bu-ist-demo-infra-int-massopen-cloud", "external-dns-hcp-int-bu-ist-demo-infra-int-massopen-cloud"]
+    }
+    "se-prod-hub-external-dns" = {
+      access_keys = {
+        se-prod-hub-external-dns = "Used by external dns operator on the se-prod-hub cluster"
+      }
+      policy_names = ["external-dns-hcp-hub-se-massopen-cloud", "external-dns-hcp-int-hub-se-massopen-cloud"]
     }
     "cert-manager-infra-ocp-massopen" = {
       access_keys = {
