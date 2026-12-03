@@ -242,3 +242,30 @@ resource "aws_route53_record" "se_prod_hub_delegation" {
   ttl      = 300
   records  = [for ns in aws_route53_zone.this[each.value].name_servers : "${ns}."]
 }
+
+# core: standalone compact cluster for the SE clusters' Tang servers, on
+# VLAN 227 (10.20.34.0/23). The API and ingress VIPs follow se-prod-hub's
+# .11/.12 layout in the upper half of the /23.
+resource "aws_route53_record" "se-core-api" {
+  zone_id = aws_route53_zone.this["se.massopen.cloud"].zone_id
+  name    = "api.core.se.massopen.cloud"
+  type    = "A"
+  ttl     = 300
+  records = ["10.20.35.11"]
+}
+
+resource "aws_route53_record" "se-core-api-int" {
+  zone_id = aws_route53_zone.this["se.massopen.cloud"].zone_id
+  name    = "api-int.core.se.massopen.cloud"
+  type    = "A"
+  ttl     = 300
+  records = ["10.20.35.11"]
+}
+
+resource "aws_route53_record" "se-core-apps-wildcard" {
+  zone_id = aws_route53_zone.this["se.massopen.cloud"].zone_id
+  name    = "*.apps.core.se.massopen.cloud"
+  type    = "A"
+  ttl     = 300
+  records = ["10.20.35.12"]
+}
