@@ -144,6 +144,14 @@ locals {
         "hcp-int.hub.se.massopen.cloud"
       ]
     }
+    # se-core: standalone cluster for the SE clusters' Tang servers. Its
+    # records are in se.massopen.cloud itself (hosted-zones.tf).
+    "cert_manager_policy_se_core" = {
+      cluster_subdomain  = "core.se.massopen.cloud"
+      zone_name          = "se.massopen.cloud"
+      policy_name        = "cert-manager-core-se-massopen-cloud"
+      policy_description = "modify records in core.se.massopen.cloud for dns01 challenges."
+    }
   }
 }
 
