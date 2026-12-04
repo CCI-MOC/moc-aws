@@ -198,6 +198,14 @@ locals {
         "cluster/se-prod-hub/hostedcluster/",
       ]
     })
+    # Standalone cluster for the SE clusters' Tang servers, managed by its own
+    # ArgoCD from CCI-MOC/oac-apps (core-applicationsets). ESO reads only the
+    # default cluster/se-core/ and cluster/common/ prefixes.
+    se_core = merge(local.openshift_oidc_cluster_defaults, {
+      cluster_name            = "se-core"
+      oidc_bucket_domain_name = aws_s3_bucket.oac_oidc.bucket_regional_domain_name
+      cert_manager_policy_arn = module.cert_manager_policy["cert_manager_policy_se_core"].policy_arn
+    })
   }
 }
 
