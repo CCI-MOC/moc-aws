@@ -243,6 +243,38 @@ resource "aws_route53_record" "se_prod_hub_delegation" {
   records  = [for ns in aws_route53_zone.this[each.value].name_servers : "${ns}."]
 }
 
+# se-prod-hub's object storage proxy (object-storage-proxy chart), in front of
+# the FlashBlade's S3 endpoint. The address is the proxy Service's fixed
+# cluster IP, so the name resolves only from inside the cluster.
+resource "aws_route53_record" "se-prod-hub-s3" {
+  zone_id = aws_route53_zone.this["se.massopen.cloud"].zone_id
+  name    = "s3.hub.se.massopen.cloud"
+  type    = "A"
+  ttl     = 300
+  records = ["172.30.0.53"]
+}
+
+# se-prod-hub's hosted control planes' Ignition, Konnectivity and OAuth routes, served by
+# its hosted-clusters router (hcp-config's MetalLB address).
+resource "aws_route53_record" "hcp-se-prod-hub-int-wildcard" {
+  zone_id = aws_route53_zone.this["hcp-int.hub.se.massopen.cloud"].zone_id
+  name    = "*.hcp-int.hub.se.massopen.cloud"
+  type    = "A"
+  ttl     = 300
+  records = ["10.20.33.10"]
+}
+
+# se-prod-hub's workload clusters' base domain. The agents' install checks look up
+# api and api-int.<cluster>.hcp.hub.se.massopen.cloud; nothing connects to
+# them. external-dns's *.apps.<cluster> records are more specific and still win.
+resource "aws_route53_record" "hcp-se-prod-hub-wildcard" {
+  zone_id = aws_route53_zone.this["hcp.hub.se.massopen.cloud"].zone_id
+  name    = "*.hcp.hub.se.massopen.cloud"
+  type    = "A"
+  ttl     = 300
+  records = ["10.20.33.10"]
+}
+
 # core: standalone compact cluster for the SE clusters' Tang servers, on
 # VLAN 227 (10.20.34.0/23). The API and ingress VIPs follow se-prod-hub's
 # .11/.12 layout in the upper half of the /23.
