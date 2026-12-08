@@ -65,7 +65,7 @@ locals {
       given_name   = "Jimmy"
       family_name  = "Sui"
       email        = "suijs@bu.edu"
-      groups       = ["moc-aws-monitoring-operators", "moc-aws-secondary-admins"]
+      groups       = ["moc-aws-monitoring-operators", "moc-aws-secondary-admins", "moc-aws-logging-builders"]
     }
     "renm" = {
       display_name = "Mallory Ren"
