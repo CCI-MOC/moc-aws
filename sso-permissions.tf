@@ -518,3 +518,477 @@ module "tofu_state_access" {
     }
   }
 }
+
+# -----------------------------------------------------------------------------
+# Managed policies – Logging builder (security & logging baseline IaC)
+# -----------------------------------------------------------------------------
+
+locals {
+  sec_prefix  = "moc-sec"
+  sec_project = "security-baseline"
+}
+
+data "aws_caller_identity" "current" {}
+data "aws_partition" "current" {}
+
+# Storage, recording, and investigation IaC
+data "aws_iam_policy_document" "logging_builder_storage_recording" {
+  statement {
+    sid       = "CallerIdentity"
+    effect    = "Allow"
+    actions   = ["sts:GetCallerIdentity"]
+    resources = ["*"]
+  }
+
+  # S3 bucket configuration only (no GetObject/PutObject).
+  statement {
+    sid    = "S3BaselineBucketsBuild"
+    effect = "Allow"
+    actions = [
+      "s3:CreateBucket",
+      "s3:ListBucket",
+      "s3:GetAccelerateConfiguration",
+      "s3:GetBucketAcl",
+      "s3:GetBucketCORS",
+      "s3:GetBucketLocation",
+      "s3:GetBucketLogging",
+      "s3:GetBucketObjectLockConfiguration",
+      "s3:GetBucketOwnershipControls",
+      "s3:GetBucketPolicy",
+      "s3:GetBucketPublicAccessBlock",
+      "s3:GetBucketRequestPayment",
+      "s3:GetBucketTagging",
+      "s3:GetBucketVersioning",
+      "s3:GetBucketWebsite",
+      "s3:GetEncryptionConfiguration",
+      "s3:GetLifecycleConfiguration",
+      "s3:GetReplicationConfiguration",
+      "s3:ListTagsForResource",
+      "s3:PutBucketVersioning",
+      "s3:PutBucketObjectLockConfiguration",
+      "s3:PutEncryptionConfiguration",
+      "s3:PutBucketPublicAccessBlock",
+      "s3:PutBucketOwnershipControls",
+      "s3:PutLifecycleConfiguration",
+      "s3:PutBucketPolicy",
+      "s3:PutBucketTagging",
+      "s3:TagResource",
+      "s3:UntagResource",
+    ]
+    resources = ["arn:${data.aws_partition.current.partition}:s3:::${local.sec_prefix}-*"]
+  }
+
+  # Read-only metadata lookup for the pre-created logging KMS key (no write, policy, or decrypt access).
+  statement {
+    sid    = "KMSReadBaselineKey"
+    effect = "Allow"
+    actions = [
+      "kms:DescribeKey",
+      "kms:GetKeyPolicy",
+      "kms:GetKeyRotationStatus",
+      "kms:ListResourceTags",
+    ]
+    resources = [aws_kms_key.sec_logs.arn]
+  }
+
+  # CloudTrail trail management only (no LookupEvents).
+  statement {
+    sid    = "CloudTrailBuild"
+    effect = "Allow"
+    actions = [
+      "cloudtrail:CreateTrail",
+      "cloudtrail:UpdateTrail",
+      "cloudtrail:StartLogging",
+      "cloudtrail:PutEventSelectors",
+      "cloudtrail:AddTags",
+      "cloudtrail:RemoveTags",
+      "cloudtrail:GetTrailStatus",
+      "cloudtrail:GetEventSelectors",
+      "cloudtrail:ListTags",
+    ]
+    resources = ["arn:${data.aws_partition.current.partition}:cloudtrail:*:${data.aws_caller_identity.current.account_id}:trail/${local.sec_prefix}-*"]
+  }
+
+  statement {
+    sid       = "CloudTrailDescribe"
+    effect    = "Allow"
+    actions   = ["cloudtrail:DescribeTrails"]
+    resources = ["*"]
+  }
+
+  # VPC Flow Logs and Route 53 Resolver Query Logs (S3 delivery).
+  statement {
+    sid    = "VPCFlowLogsAndResolverLogsBuild"
+    effect = "Allow"
+    actions = [
+      "ec2:DescribeVpcs",
+      "ec2:DescribeVpcAttribute",
+      "ec2:DescribeRouteTables",
+      "ec2:DescribeFlowLogs",
+      "ec2:CreateFlowLogs",
+      "ec2:CreateTags",
+      "ec2:DeleteTags",
+      "route53resolver:CreateResolverQueryLogConfig",
+      "route53resolver:AssociateResolverQueryLogConfig",
+      "route53resolver:GetResolverQueryLogConfig",
+      "route53resolver:GetResolverQueryLogConfigAssociation",
+      "route53resolver:TagResource",
+      "route53resolver:UntagResource",
+      "route53resolver:ListTagsForResource",
+      "logs:CreateLogDelivery",
+    ]
+    resources = ["*"]
+  }
+
+  # Athena workgroup and named query IaC only (no query execution).
+  statement {
+    sid    = "AthenaBuild"
+    effect = "Allow"
+    actions = [
+      "athena:CreateWorkGroup",
+      "athena:UpdateWorkGroup",
+      "athena:GetWorkGroup",
+      "athena:CreateNamedQuery",
+      "athena:UpdateNamedQuery",
+      "athena:DeleteNamedQuery",
+      "athena:GetNamedQuery",
+      "athena:TagResource",
+      "athena:UntagResource",
+      "athena:ListTagsForResource",
+    ]
+    resources = ["arn:${data.aws_partition.current.partition}:athena:*:${data.aws_caller_identity.current.account_id}:workgroup/${local.sec_prefix}-*"]
+  }
+
+  # Glue catalog database and tables IaC.
+  statement {
+    sid    = "GlueBuild"
+    effect = "Allow"
+    actions = [
+      "glue:CreateDatabase",
+      "glue:UpdateDatabase",
+      "glue:GetDatabase",
+      "glue:CreateTable",
+      "glue:UpdateTable",
+      "glue:GetTable",
+      "glue:GetPartitions",
+      "glue:GetPartitionIndexes",
+      "glue:TagResource",
+      "glue:UntagResource",
+      "glue:GetTags",
+    ]
+    resources = [
+      "arn:${data.aws_partition.current.partition}:glue:*:${data.aws_caller_identity.current.account_id}:catalog",
+      "arn:${data.aws_partition.current.partition}:glue:*:${data.aws_caller_identity.current.account_id}:database/${local.sec_prefix}_*",
+      "arn:${data.aws_partition.current.partition}:glue:*:${data.aws_caller_identity.current.account_id}:table/${local.sec_prefix}_*/*",
+    ]
+  }
+}
+
+# Detection, alerting, and scoped IAM IaC
+data "aws_iam_policy_document" "logging_builder_detection_alerting" {
+  # AWS Config (explicit actions only).
+  statement {
+    sid    = "ConfigBuild"
+    effect = "Allow"
+    actions = [
+      "config:PutConfigurationRecorder",
+      "config:PutDeliveryChannel",
+      "config:StartConfigurationRecorder",
+      "config:PutConfigRule",
+      "config:DeleteConfigRule",
+      "config:PutConformancePack",
+      "config:DeleteConformancePack",
+      "config:DescribeConfigurationRecorders",
+      "config:DescribeConfigurationRecorderStatus",
+      "config:DescribeDeliveryChannels",
+      "config:DescribeDeliveryChannelStatus",
+      "config:DescribeConfigRules",
+      "config:DescribeConformancePacks",
+      "config:DescribeConformancePackStatus",
+      "config:TagResource",
+      "config:UntagResource",
+      "config:ListTagsForResource",
+    ]
+    resources = ["*"]
+  }
+
+  # GuardDuty detector only (no findings or filters).
+  statement {
+    sid    = "GuardDutyBuild"
+    effect = "Allow"
+    actions = [
+      "guardduty:CreateDetector",
+      "guardduty:UpdateDetector",
+      "guardduty:GetDetector",
+      "guardduty:TagResource",
+      "guardduty:UntagResource",
+      "guardduty:ListTagsForResource",
+    ]
+    resources = ["*"]
+  }
+
+  # Inspector v2 enabler only (no findings or filters).
+  statement {
+    sid    = "Inspector2Build"
+    effect = "Allow"
+    actions = [
+      "inspector2:Enable",
+      "inspector2:BatchGetAccountStatus",
+    ]
+    resources = ["*"]
+  }
+
+  # IAM Access Analyzer only (no findings).
+  statement {
+    sid    = "AccessAnalyzerBuild"
+    effect = "Allow"
+    actions = [
+      "access-analyzer:CreateAnalyzer",
+      "access-analyzer:GetAnalyzer",
+      "access-analyzer:TagResource",
+      "access-analyzer:UntagResource",
+      "access-analyzer:ListTagsForResource",
+    ]
+    resources = ["*"]
+  }
+
+  # Security Hub CSPM IaC only (no finding read/update).
+  statement {
+    sid    = "SecurityHubBuild"
+    effect = "Allow"
+    actions = [
+      "securityhub:EnableSecurityHub",
+      "securityhub:UpdateSecurityHubConfiguration",
+      "securityhub:DescribeHub",
+      "securityhub:BatchEnableStandards",
+      "securityhub:BatchDisableStandards",
+      "securityhub:GetEnabledStandards",
+      "securityhub:DescribeStandards",
+      "securityhub:CreateFindingAggregator",
+      "securityhub:GetFindingAggregator",
+      "securityhub:UpdateFindingAggregator",
+      "securityhub:ListFindingAggregators",
+      "securityhub:CreateAutomationRule",
+      "securityhub:BatchGetAutomationRules",
+      "securityhub:BatchUpdateAutomationRules",
+      "securityhub:BatchDeleteAutomationRules",
+      "securityhub:TagResource",
+      "securityhub:UntagResource",
+      "securityhub:ListTagsForResource",
+    ]
+    resources = ["*"]
+  }
+
+  # SNS topic and subscription IaC only (no sns:Publish).
+  statement {
+    sid    = "SNSBuild"
+    effect = "Allow"
+    actions = [
+      "sns:CreateTopic",
+      "sns:SetTopicAttributes",
+      "sns:GetTopicAttributes",
+      "sns:Subscribe",
+      "sns:GetSubscriptionAttributes",
+      "sns:TagResource",
+      "sns:UntagResource",
+      "sns:ListTagsForResource",
+    ]
+    resources = ["arn:${data.aws_partition.current.partition}:sns:*:${data.aws_caller_identity.current.account_id}:${local.sec_prefix}-*"]
+  }
+
+  # EventBridge rules and targets IaC.
+  statement {
+    sid    = "EventBridgeBuild"
+    effect = "Allow"
+    actions = [
+      "events:PutRule",
+      "events:PutTargets",
+      "events:RemoveTargets",
+      "events:DeleteRule",
+      "events:EnableRule",
+      "events:DisableRule",
+      "events:DescribeRule",
+      "events:ListTargetsByRule",
+      "events:TagResource",
+      "events:UntagResource",
+      "events:ListTagsForResource",
+    ]
+    resources = ["arn:${data.aws_partition.current.partition}:events:*:${data.aws_caller_identity.current.account_id}:rule/${local.sec_prefix}-*"]
+  }
+
+  # Scoped read-only and PassRole IAM for AWS-managed service-linked roles.
+  statement {
+    sid    = "IAMReadBaselineSLRs"
+    effect = "Allow"
+    actions = [
+      "iam:GetRole",
+      "iam:GetRolePolicy",
+      "iam:ListRolePolicies",
+      "iam:ListAttachedRolePolicies",
+      "iam:ListInstanceProfilesForRole",
+      "iam:ListRoleTags",
+    ]
+    resources = [
+      "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/aws-service-role/config.amazonaws.com/AWSServiceRoleForConfig",
+      "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/aws-service-role/malware-protection.guardduty.amazonaws.com/AWSServiceRoleForAmazonGuardDutyMalwareProtection",
+    ]
+  }
+
+  statement {
+    sid       = "IAMPassConfigSLR"
+    effect    = "Allow"
+    actions   = ["iam:PassRole"]
+    resources = ["arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/aws-service-role/config.amazonaws.com/AWSServiceRoleForConfig"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PassedToService"
+      values   = ["config.amazonaws.com"]
+    }
+  }
+
+  statement {
+    sid       = "IAMCreateBaselineSLRs"
+    effect    = "Allow"
+    actions   = ["iam:CreateServiceLinkedRole"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:AWSServiceName"
+      values = [
+        "config.amazonaws.com",
+        "config-conforms.amazonaws.com",
+        "guardduty.amazonaws.com",
+        "inspector2.amazonaws.com",
+        "agentless.inspector2.amazonaws.com",
+        "securityhub.amazonaws.com",
+        "access-analyzer.amazonaws.com",
+      ]
+    }
+  }
+}
+
+# Detachable teardown policy (attach in test; detach in production after initial build)
+data "aws_iam_policy_document" "logging_builder_teardown" {
+  statement {
+    sid    = "S3DestroyBaselineBuckets"
+    effect = "Allow"
+    actions = [
+      "s3:DeleteBucket",
+      "s3:DeleteBucketPolicy",
+      "s3:ListBucketVersions",
+      "s3:ListBucketMultipartUploads",
+      "s3:DeleteObject",
+      "s3:DeleteObjectVersion",
+      "s3:BypassGovernanceRetention",
+      "s3:GetObjectRetention",
+      "s3:PutObjectRetention",
+      "s3:AbortMultipartUpload",
+    ]
+    resources = [
+      "arn:${data.aws_partition.current.partition}:s3:::${local.sec_prefix}-*",
+      "arn:${data.aws_partition.current.partition}:s3:::${local.sec_prefix}-*/*",
+    ]
+  }
+
+  statement {
+    sid       = "CloudTrailDestroy"
+    effect    = "Allow"
+    actions   = ["cloudtrail:StopLogging", "cloudtrail:DeleteTrail"]
+    resources = ["arn:${data.aws_partition.current.partition}:cloudtrail:*:${data.aws_caller_identity.current.account_id}:trail/${local.sec_prefix}-*"]
+  }
+
+  statement {
+    sid    = "ConfigFlowLogsResolverDestroy"
+    effect = "Allow"
+    actions = [
+      "config:StopConfigurationRecorder",
+      "config:DeleteConfigurationRecorder",
+      "config:DeleteDeliveryChannel",
+      "ec2:DeleteFlowLogs",
+      "route53resolver:DisassociateResolverQueryLogConfig",
+      "route53resolver:DeleteResolverQueryLogConfig",
+      "logs:DeleteLogDelivery",
+    ]
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "DetectorsDestroy"
+    effect = "Allow"
+    actions = [
+      "guardduty:DeleteDetector",
+      "inspector2:Disable",
+      "access-analyzer:DeleteAnalyzer",
+      "securityhub:DeleteFindingAggregator",
+      "securityhub:DisableSecurityHub",
+    ]
+    resources = ["*"]
+  }
+
+  statement {
+    sid       = "SNSDestroy"
+    effect    = "Allow"
+    actions   = ["sns:Unsubscribe", "sns:DeleteTopic"]
+    resources = ["arn:${data.aws_partition.current.partition}:sns:*:${data.aws_caller_identity.current.account_id}:${local.sec_prefix}-*"]
+  }
+
+  statement {
+    sid       = "AthenaDestroy"
+    effect    = "Allow"
+    actions   = ["athena:DeleteWorkGroup"]
+    resources = ["arn:${data.aws_partition.current.partition}:athena:*:${data.aws_caller_identity.current.account_id}:workgroup/${local.sec_prefix}-*"]
+  }
+
+  statement {
+    sid     = "GlueDestroy"
+    effect  = "Allow"
+    actions = ["glue:DeleteTable", "glue:DeleteDatabase"]
+    resources = [
+      "arn:${data.aws_partition.current.partition}:glue:*:${data.aws_caller_identity.current.account_id}:catalog",
+      "arn:${data.aws_partition.current.partition}:glue:*:${data.aws_caller_identity.current.account_id}:database/${local.sec_prefix}_*",
+      "arn:${data.aws_partition.current.partition}:glue:*:${data.aws_caller_identity.current.account_id}:table/${local.sec_prefix}_*/*",
+      "arn:${data.aws_partition.current.partition}:glue:*:${data.aws_caller_identity.current.account_id}:userDefinedFunction/${local.sec_prefix}_*/*",
+    ]
+  }
+}
+
+resource "aws_iam_policy" "logging_builder_storage_recording" {
+  name   = "LoggingBuilderStorageAndRecording"
+  policy = data.aws_iam_policy_document.logging_builder_storage_recording.json
+}
+
+resource "aws_iam_policy" "logging_builder_detection_alerting" {
+  name   = "LoggingBuilderDetectionAndAlerting"
+  policy = data.aws_iam_policy_document.logging_builder_detection_alerting.json
+}
+
+resource "aws_iam_policy" "logging_builder_teardown" {
+  name   = "LoggingBuilderTeardown"
+  policy = data.aws_iam_policy_document.logging_builder_teardown.json
+}
+
+# -----------------------------------------------------------------------------
+# SSO – LoggingBuilderAccess permission set
+# -----------------------------------------------------------------------------
+
+module "logging_builder_access" {
+  source       = "./modules/permission-set"
+  instance_arn = local.sso_instance_arn
+  name         = "LoggingBuilderAccess"
+  description  = "Least-privilege IaC lifecycle access for building and updating the AWS security and logging baseline. No log reads or finding triage."
+  customer_managed_policy_names = {
+    storage_recording  = aws_iam_policy.logging_builder_storage_recording.name
+    detection_alerting = aws_iam_policy.logging_builder_detection_alerting.name
+    # Detach in production after initial deployment / validation.
+    teardown = aws_iam_policy.logging_builder_teardown.name
+  }
+  assignments = {
+    moc_aws_logging_builders = {
+      principal_id   = aws_identitystore_group.this["moc-aws-logging-builders"].group_id
+      principal_type = "GROUP"
+      target_id      = var.aws_account_id
+    }
+  }
+}
