@@ -578,63 +578,17 @@ data "aws_iam_policy_document" "logging_builder_storage_recording" {
     resources = ["arn:${data.aws_partition.current.partition}:s3:::${local.sec_prefix}-*"]
   }
 
-  # KMS key creation and management (no kms:Decrypt).
+  # Read-only metadata lookup for the pre-created logging KMS key (no write, policy, or decrypt access).
   statement {
-    sid    = "KMSCreateAndListAliases"
-    effect = "Allow"
-    actions = [
-      "kms:CreateKey",
-      "kms:TagResource",
-      "kms:ListAliases",
-    ]
-    resources = ["*"]
-  }
-
-  statement {
-    sid       = "KMSKeyPolicy"
-    effect    = "Allow"
-    actions   = ["kms:PutKeyPolicy"]
-    resources = ["arn:${data.aws_partition.current.partition}:kms:*:${data.aws_caller_identity.current.account_id}:key/*"]
-
-    condition {
-      test     = "Bool"
-      variable = "kms:BypassPolicyLockoutSafetyCheck"
-      values   = ["false"]
-    }
-  }
-
-  statement {
-    sid    = "KMSManageTaggedKeys"
+    sid    = "KMSReadBaselineKey"
     effect = "Allow"
     actions = [
       "kms:DescribeKey",
       "kms:GetKeyPolicy",
       "kms:GetKeyRotationStatus",
       "kms:ListResourceTags",
-      "kms:EnableKeyRotation",
-      "kms:UpdateKeyDescription",
-      "kms:UntagResource",
     ]
-    resources = ["arn:${data.aws_partition.current.partition}:kms:*:${data.aws_caller_identity.current.account_id}:key/*"]
-
-    condition {
-      test     = "StringEquals"
-      variable = "aws:ResourceTag/Project"
-      values   = [local.sec_project]
-    }
-  }
-
-  statement {
-    sid    = "KMSAliases"
-    effect = "Allow"
-    actions = [
-      "kms:CreateAlias",
-      "kms:UpdateAlias",
-    ]
-    resources = [
-      "arn:${data.aws_partition.current.partition}:kms:*:${data.aws_caller_identity.current.account_id}:alias/${local.sec_prefix}-*",
-      "arn:${data.aws_partition.current.partition}:kms:*:${data.aws_caller_identity.current.account_id}:key/*",
-    ]
+    resources = [aws_kms_key.sec_logs.arn]
   }
 
   # CloudTrail trail management only (no LookupEvents).
@@ -862,9 +816,9 @@ data "aws_iam_policy_document" "logging_builder_detection_alerting" {
     resources = ["arn:${data.aws_partition.current.partition}:events:*:${data.aws_caller_identity.current.account_id}:rule/${local.sec_prefix}-*"]
   }
 
-  # Scoped IAM for service-linked roles and EventBridge cross-Region forwarding roles.
+  # Scoped read-only and PassRole IAM for AWS-managed service-linked roles.
   statement {
-    sid    = "IAMReadSLRsAndForwardRoles"
+    sid    = "IAMReadBaselineSLRs"
     effect = "Allow"
     actions = [
       "iam:GetRole",
@@ -877,22 +831,7 @@ data "aws_iam_policy_document" "logging_builder_detection_alerting" {
     resources = [
       "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/aws-service-role/config.amazonaws.com/AWSServiceRoleForConfig",
       "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/aws-service-role/malware-protection.guardduty.amazonaws.com/AWSServiceRoleForAmazonGuardDutyMalwareProtection",
-      "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${local.sec_prefix}-forward-*",
     ]
-  }
-
-  statement {
-    sid    = "IAMManageForwardRoles"
-    effect = "Allow"
-    actions = [
-      "iam:CreateRole",
-      "iam:UpdateAssumeRolePolicy",
-      "iam:PutRolePolicy",
-      "iam:DeleteRolePolicy",
-      "iam:TagRole",
-      "iam:UntagRole",
-    ]
-    resources = ["arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${local.sec_prefix}-forward-*"]
   }
 
   statement {
@@ -905,19 +844,6 @@ data "aws_iam_policy_document" "logging_builder_detection_alerting" {
       test     = "StringEquals"
       variable = "iam:PassedToService"
       values   = ["config.amazonaws.com"]
-    }
-  }
-
-  statement {
-    sid       = "IAMPassEventBridgeForwardRole"
-    effect    = "Allow"
-    actions   = ["iam:PassRole"]
-    resources = ["arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${local.sec_prefix}-forward-*"]
-
-    condition {
-      test     = "StringEquals"
-      variable = "iam:PassedToService"
-      values   = ["events.amazonaws.com"]
     }
   }
 
@@ -967,29 +893,6 @@ data "aws_iam_policy_document" "logging_builder_teardown" {
   }
 
   statement {
-    sid       = "KMSScheduleKeyDeletion"
-    effect    = "Allow"
-    actions   = ["kms:ScheduleKeyDeletion"]
-    resources = ["arn:${data.aws_partition.current.partition}:kms:*:${data.aws_caller_identity.current.account_id}:key/*"]
-
-    condition {
-      test     = "StringEquals"
-      variable = "aws:ResourceTag/Project"
-      values   = [local.sec_project]
-    }
-  }
-
-  statement {
-    sid     = "KMSDeleteAlias"
-    effect  = "Allow"
-    actions = ["kms:DeleteAlias"]
-    resources = [
-      "arn:${data.aws_partition.current.partition}:kms:*:${data.aws_caller_identity.current.account_id}:alias/${local.sec_prefix}-*",
-      "arn:${data.aws_partition.current.partition}:kms:*:${data.aws_caller_identity.current.account_id}:key/*",
-    ]
-  }
-
-  statement {
     sid       = "CloudTrailDestroy"
     effect    = "Allow"
     actions   = ["cloudtrail:StopLogging", "cloudtrail:DeleteTrail"]
@@ -1029,13 +932,6 @@ data "aws_iam_policy_document" "logging_builder_teardown" {
     effect    = "Allow"
     actions   = ["sns:Unsubscribe", "sns:DeleteTopic"]
     resources = ["arn:${data.aws_partition.current.partition}:sns:*:${data.aws_caller_identity.current.account_id}:${local.sec_prefix}-*"]
-  }
-
-  statement {
-    sid       = "IAMDeleteForwardRoles"
-    effect    = "Allow"
-    actions   = ["iam:DeleteRole"]
-    resources = ["arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${local.sec_prefix}-forward-*"]
   }
 
   statement {
