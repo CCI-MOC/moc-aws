@@ -72,7 +72,7 @@ locals {
       given_name   = "Mallory"
       family_name  = "Ren"
       email        = "renm@bu.edu"
-      groups       = ["moc-aws-monitoring-operators", "moc-aws-eks-operators", "moc-aws-secrets-manager-operators"]
+      groups       = ["moc-aws-monitoring-operators", "moc-aws-eks-operators", "moc-aws-secrets-manager-operators", "moc-aws-secondary-admins", "moc-aws-logging-builders"]
     }
     "jschless" = {
       display_name = "Jason Schlessman"
