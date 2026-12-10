@@ -48,7 +48,7 @@ locals {
       access_keys = {
         se-prod-hub-external-dns = "Used by external dns operator on the se-prod-hub cluster"
       }
-      policy_names = ["external-dns-hcp-hub-se-massopen-cloud", "external-dns-hcp-int-hub-se-massopen-cloud"]
+      policy_names = ["external-dns-se-massopen-cloud", "external-dns-hcp-hub-se-massopen-cloud", "external-dns-hcp-int-hub-se-massopen-cloud"]
     }
     "cert-manager-infra-ocp-massopen" = {
       access_keys = {

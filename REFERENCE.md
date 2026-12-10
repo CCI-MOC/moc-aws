@@ -33,6 +33,7 @@
 | <a name="module_external_dns_policy_hcp_nist_int_massopen"></a> [external\_dns\_policy\_hcp\_nist\_int\_massopen](#module\_external\_dns\_policy\_hcp\_nist\_int\_massopen) | ./modules/iam-policy/route53-single-zone | n/a |
 | <a name="module_external_dns_policy_hcp_oac_int_massopen"></a> [external\_dns\_policy\_hcp\_oac\_int\_massopen](#module\_external\_dns\_policy\_hcp\_oac\_int\_massopen) | ./modules/iam-policy/route53-single-zone | n/a |
 | <a name="module_external_dns_policy_hcp_oac_massopen"></a> [external\_dns\_policy\_hcp\_oac\_massopen](#module\_external\_dns\_policy\_hcp\_oac\_massopen) | ./modules/iam-policy/route53-single-zone | n/a |
+| <a name="module_external_dns_policy_se_massopen"></a> [external\_dns\_policy\_se\_massopen](#module\_external\_dns\_policy\_se\_massopen) | ./modules/iam-policy/route53-single-zone | n/a |
 | <a name="module_github-oidc"></a> [github-oidc](#module\_github-oidc) | ./modules/github-oidc | n/a |
 | <a name="module_iam_user"></a> [iam\_user](#module\_iam\_user) | ./modules/iam-user | n/a |
 | <a name="module_logging_builder_access"></a> [logging\_builder\_access](#module\_logging\_builder\_access) | ./modules/permission-set | n/a |

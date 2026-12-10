@@ -58,6 +58,13 @@ module "external_dns_policy_hcp_int_bu_ist_demo_infra_int_massopen" {
   policy_description = "allow external-dns on bu-ist-demo-infra to manage records in hcp-int.bu-ist-demo.int.massopen.cloud"
 }
 
+module "external_dns_policy_se_massopen" {
+  source             = "./modules/iam-policy/route53-single-zone"
+  zone_arn           = aws_route53_zone.this["se.massopen.cloud"].arn
+  policy_name        = "external-dns-se-massopen-cloud"
+  policy_description = "allow external-dns on se-prod-hub to manage records in se.massopen.cloud"
+}
+
 module "external_dns_policy_hcp_hub_se_massopen" {
   source             = "./modules/iam-policy/route53-single-zone"
   zone_arn           = aws_route53_zone.this["hcp.hub.se.massopen.cloud"].arn
