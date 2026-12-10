@@ -132,7 +132,7 @@ locals {
       ]
     }
     "cert_manager_policy_se_staging_workload0" = {
-      cluster_subdomain  = "workload0-staging.se.massopen.cloud"
+      cluster_subdomain  = "se-staging-workload0.se.massopen.cloud"
       zone_name          = "se.massopen.cloud"
       policy_name        = "cert-manager-se-staging-workload0-se-massopen-cloud"
       policy_description = "modify records for se-staging-workload0 hosted cluster dns01 challenges."
