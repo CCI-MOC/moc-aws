@@ -15,6 +15,7 @@ locals {
     external-dns-hcp-int-nist-int-massopen-cloud              = module.external_dns_policy_hcp_int_nist_int_massopen.policy_arn
     external-dns-hcp-bu-ist-demo-infra-int-massopen-cloud     = module.external_dns_policy_hcp_bu_ist_demo_infra_int_massopen.policy_arn
     external-dns-hcp-int-bu-ist-demo-infra-int-massopen-cloud = module.external_dns_policy_hcp_int_bu_ist_demo_infra_int_massopen.policy_arn
+    external-dns-se-massopen-cloud                            = module.external_dns_policy_se_massopen.policy_arn
     external-dns-hcp-hub-se-massopen-cloud                    = module.external_dns_policy_hcp_hub_se_massopen.policy_arn
     external-dns-hcp-int-hub-se-massopen-cloud                = module.external_dns_policy_hcp_int_hub_se_massopen.policy_arn
   }
