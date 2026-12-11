@@ -11,7 +11,7 @@ locals {
     "moc-aws-secrets-manager-operators" = "Provides read and write access for AWS Secrets Manager.",
     "moc-aws-monitoring-operators"      = "Provides lumped read/write access for MOC2 monitoring (CloudTrail, Config, ACM, Secrets metadata, KMS) with destructive-action denies.",
     "moc-aws-cluster-operators"         = "Provides Secrets Manager access and write access to the OAC OIDC bucket for deploying OpenShift clusters."
-    "moc-tofu-makers"                   = "Provides read/write access to tofu state bucket",
+    "moc-tofu-makers"                   = "Provides read-only access for running tofu/terraform plan.",
     "moc-aws-logging-builders"          = "Provides least-privilege IaC access for building and updating the AWS security and logging baseline.",
   }
 }

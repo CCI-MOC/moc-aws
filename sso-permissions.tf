@@ -371,34 +371,6 @@ module "monitoring_operator_access" {
 }
 
 # -----------------------------------------------------------------------------
-# Managed policy – MOC OpenTofu state bucket write access
-# -----------------------------------------------------------------------------
-
-data "aws_iam_policy_document" "moc_tofu_state_bucket_write" {
-  statement {
-    sid    = "AllowMocTofuStateBucketWrite"
-    effect = "Allow"
-
-    actions = [
-      "s3:PutObject",
-      "s3:DeleteObject",
-      "s3:ListBucket",
-      "s3:GetObject",
-    ]
-
-    resources = [
-      "arn:aws:s3:::moc-tf-state",
-      "arn:aws:s3:::moc-tf-state/*",
-    ]
-  }
-}
-
-resource "aws_iam_policy" "moc_tofu_state_bucket_write" {
-  name   = "AllowMocTofuStateBucketWrite"
-  policy = data.aws_iam_policy_document.moc_tofu_state_bucket_write.json
-}
-
-# -----------------------------------------------------------------------------
 # Managed policy – OAC OIDC bucket write access
 # -----------------------------------------------------------------------------
 
@@ -499,19 +471,78 @@ module "route53_records" {
 }
 
 # -----------------------------------------------------------------------------
-# SSO – TofuState permission set
+# Managed policy – reads needed to run `tofu plan` that AWS's ViewOnlyAccess
+# managed policy does not cover: Identity Center (SSO permission sets,
+# groups, assignments) and the Tofu state object itself.
 # -----------------------------------------------------------------------------
 
-module "tofu_state_access" {
+data "aws_iam_policy_document" "plan_only" {
+  statement {
+    sid    = "IdentityStoreRead"
+    effect = "Allow"
+
+    actions = [
+      "identitystore:Describe*",
+      "identitystore:List*",
+      "identitystore:Get*",
+      "identitystore:IsMemberInGroups",
+    ]
+
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "SSOAdminRead"
+    effect = "Allow"
+
+    actions = [
+      "sso:Describe*",
+      "sso:List*",
+      "sso:Get*",
+    ]
+
+    resources = ["*"]
+  }
+
+  # s3:ListBucket is already covered by ViewOnlyAccess; this grants the
+  # s3:GetObject needed to read the state object. No write/lock permissions,
+  # since plan is run with -lock=false and never writes state.
+  statement {
+    sid    = "TofuStateObjectRead"
+    effect = "Allow"
+
+    actions = [
+      "s3:GetObject",
+    ]
+
+    resources = [
+      "arn:aws:s3:::moc-tf-state/moc-aws",
+    ]
+  }
+}
+
+resource "aws_iam_policy" "plan_only" {
+  name   = "PlanOnly"
+  policy = data.aws_iam_policy_document.plan_only.json
+}
+
+# -----------------------------------------------------------------------------
+# SSO – PlanOnlyAccess permission set
+# -----------------------------------------------------------------------------
+
+module "plan_only_access" {
   source       = "./modules/permission-set"
   instance_arn = local.sso_instance_arn
-  name         = "TofuStateAccess"
-  description  = "Read/write access to Tofu state bucket"
+  name         = "PlanOnlyAccess"
+  description  = "Read-only access for running tofu/terraform plan: AWS ViewOnlyAccess plus Identity Center and Tofu state reads"
+  managed_policy_arns = {
+    view_only_access = "arn:aws:iam::aws:policy/job-function/ViewOnlyAccess"
+  }
   customer_managed_policy_names = {
-    oac_oidc_bucket_write = aws_iam_policy.moc_tofu_state_bucket_write.name
+    read = aws_iam_policy.plan_only.name
   }
   assignments = {
-    moc_aws_cluster_operators = {
+    moc_tofu_makers = {
       principal_id   = aws_identitystore_group.this["moc-tofu-makers"].group_id
       principal_type = "GROUP"
       target_id      = var.aws_account_id
