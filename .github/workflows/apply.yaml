@@ -52,9 +52,13 @@ jobs:
         run: |
           tofu validate
 
-      - name: TF Plan & Policy
+      - name: TF Plan
         run: |
-          ./scripts/check-policy.sh -o tfplan
+          tofu plan -concise -input=false -lock=false -o tfplan
+
+      - name: Check policy
+        run: |
+          ./scripts/check-policy.sh tfplan
 
       - name: TF Apply
         run: |
