@@ -4,29 +4,96 @@
 
 locals {
   hosted_zones = {
-    "massopen.cloud"                         = "Top-level MOC domain"
-    "int.massopen.cloud"                     = "Internal MOC systems"
-    "ocp.massopen.cloud"                     = "For MOCs OpenShift clusters. Initially they will host the NIST cluster."
-    "hcp.oac.massopen.cloud"                 = "For prod hosted control plane external services"
-    "hcp-int.oac.massopen.cloud"             = "For prod hosted control plane internal services"
-    "hcp.oac.int.massopen.cloud"             = "For dev hosted control plane external services"
-    "hcp-int.oac.int.massopen.cloud"         = "For dev hosted control plane internal services"
-    "nist.int.massopen.cloud"                = "For NIST 800-171 compliant clusters"
-    "hcp.nist.int.massopen.cloud"            = "For compliant-dev-infra hosted cluster ingress"
-    "hcp-int.nist.int.massopen.cloud"        = "For compliant-dev-infra hosted control plane services"
-    "hcp.bu-ist-demo.int.massopen.cloud"     = "For BU IST demo infra hosted cluster external services"
-    "hcp-int.bu-ist-demo.int.massopen.cloud" = "For BU IST demo infra hosted cluster internal services"
-    "se.massopen.cloud"                      = "For prod SE compliant clusters"
-    "hcp.hub.se.massopen.cloud"              = "For prod SE hosted cluster external services"
-    "hcp-int.hub.se.massopen.cloud"          = "For prod SE hosted cluster internal services"
+    "massopen.cloud" = {
+      comment = "Top-level MOC domain",
+      parent  = null
+    }
+    "int.massopen.cloud" = {
+      comment = "Internal MOC systems",
+      parent  = "massopen.cloud"
+    }
+    "ocp.massopen.cloud" = {
+      comment = "For MOCs OpenShift clusters. Initially they will host the NIST cluster.",
+      parent  = "massopen.cloud"
+    }
+    "hcp.oac.massopen.cloud" = {
+      comment = "For prod hosted control plane external services",
+      parent  = "massopen.cloud"
+    }
+    "hcp-int.oac.massopen.cloud" = {
+      comment = "For prod hosted control plane internal services",
+      parent  = "massopen.cloud"
+    }
+    "hcp.oac.int.massopen.cloud" = {
+      comment = "For dev hosted control plane external services",
+      parent  = "int.massopen.cloud"
+    }
+    "hcp-int.oac.int.massopen.cloud" = {
+      comment = "For dev hosted control plane internal services",
+      parent  = "int.massopen.cloud"
+    }
+    "nist.int.massopen.cloud" = {
+      comment = "For NIST 800-171 compliant clusters",
+      parent  = "int.massopen.cloud"
+    }
+    "hcp.nist.int.massopen.cloud" = {
+      comment = "For compliant-dev-infra hosted cluster ingress",
+      parent  = "nist.int.massopen.cloud"
+    }
+    "hcp-int.nist.int.massopen.cloud" = {
+      comment = "For compliant-dev-infra hosted control plane services",
+      parent  = "nist.int.massopen.cloud"
+    }
+    "hcp.bu-ist-demo.int.massopen.cloud" = {
+      comment = "For BU IST demo infra hosted cluster external services",
+      parent  = "int.massopen.cloud"
+    }
+    "hcp-int.bu-ist-demo.int.massopen.cloud" = {
+      comment = "For BU IST demo infra hosted cluster internal services",
+      parent  = "int.massopen.cloud"
+    }
+    "se.massopen.cloud" = {
+      comment = "For prod SE compliant clusters",
+      parent  = "massopen.cloud"
+    }
+    "hcp.hub.se.massopen.cloud" = {
+      comment = "For prod SE hosted cluster external services",
+      parent  = "se.massopen.cloud"
+    }
+    "hcp-int.hub.se.massopen.cloud" = {
+      comment = "For prod SE hosted cluster internal services",
+      parent  = "se.massopen.cloud"
+    }
   }
 }
 
+# Create hosted zones.
 resource "aws_route53_zone" "this" {
   for_each      = local.hosted_zones
   name          = each.key
-  comment       = each.value
+  comment       = each.value.comment
   force_destroy = true
+}
+
+locals {
+  # name_servers lacks the trailing dot, but Route53 always stores/returns NS
+  # values in canonical FQDN form; without this every plan/apply shows changes.
+  zone_name_servers = { for name, zone in aws_route53_zone.this : name => [for ns in zone.name_servers : "${ns}."] }
+}
+
+# Create hosted zone delegation records.
+#
+# Every zone with a parent gets an NS record in that parent
+# zone pointing at its own name servers. Added/removed automatically as
+# zones are added to or removed from local.hosted_zones.
+resource "aws_route53_record" "delegation" {
+  for_each = { for name, cfg in local.hosted_zones : name => cfg if cfg.parent != null }
+
+  zone_id = aws_route53_zone.this[each.value.parent].zone_id
+  name    = each.key
+  type    = "NS"
+  ttl     = 172800
+  records = local.zone_name_servers[each.key]
 }
 
 resource "aws_route53_record" "hcp-ext-wildcard" {
@@ -107,40 +174,6 @@ resource "aws_route53_record" "compliant-dev-infra-s3" {
   records = ["172.30.0.53"]
 }
 
-# Delegation. It first went live after nist-dev-infra's records, so the
-# zone was never empty; they have since been replaced by the records above.
-resource "aws_route53_record" "nist-int-delegation" {
-  zone_id = aws_route53_zone.this["int.massopen.cloud"].zone_id
-  name    = "nist.int.massopen.cloud"
-  type    = "NS"
-  ttl     = 300
-  # name_servers lacks the trailing dot, but Route53 always stores/returns NS
-  # values in canonical FQDN form; without this the plan flip-flops forever.
-  records = [for ns in aws_route53_zone.this["nist.int.massopen.cloud"].name_servers : "${ns}."]
-}
-
-# The nist hub's hosted clusters. external-dns on the hub writes each
-# cluster's API and ingress records; cert-manager writes its challenges.
-# Both zones are new names, so delegating them while empty breaks nothing.
-resource "aws_route53_record" "hcp-nist-delegation" {
-  for_each = toset(["hcp.nist.int.massopen.cloud", "hcp-int.nist.int.massopen.cloud"])
-  zone_id  = aws_route53_zone.this["nist.int.massopen.cloud"].zone_id
-  name     = each.value
-  type     = "NS"
-  ttl      = 300
-  records  = [for ns in aws_route53_zone.this[each.value].name_servers : "${ns}."]
-}
-
-# BU IST demo infra's hosted-cluster DNS zones.
-resource "aws_route53_record" "bu_ist_demo_infra_delegation" {
-  for_each = toset(["hcp.bu-ist-demo.int.massopen.cloud", "hcp-int.bu-ist-demo.int.massopen.cloud"])
-  zone_id  = aws_route53_zone.this["int.massopen.cloud"].zone_id
-  name     = each.value
-  type     = "NS"
-  ttl      = 300
-  records  = [for ns in aws_route53_zone.this[each.value].name_servers : "${ns}."]
-}
-
 # The hosted control planes' Ignition, Konnectivity and OAuth routes, served by
 # the hub's hosted-clusters router (hcp-config's MetalLB address).
 resource "aws_route53_record" "hcp-nist-int-wildcard" {
@@ -215,16 +248,6 @@ resource "aws_route53_record" "se-prod-hub-apps-wildcard" {
   records = ["10.20.33.12"]
 }
 
-# SE prod's hosted-cluster DNS zones.
-resource "aws_route53_record" "se_prod_hub_delegation" {
-  for_each = toset(["hcp.hub.se.massopen.cloud", "hcp-int.hub.se.massopen.cloud"])
-  zone_id  = aws_route53_zone.this["se.massopen.cloud"].zone_id
-  name     = each.value
-  type     = "NS"
-  ttl      = 300
-  records  = [for ns in aws_route53_zone.this[each.value].name_servers : "${ns}."]
-}
-
 # se-prod-hub's object storage proxy (object-storage-proxy chart), in front of
 # the FlashBlade's S3 endpoint. The address is the proxy Service's fixed
 # cluster IP, so the name resolves only from inside the cluster.
@@ -282,4 +305,39 @@ resource "aws_route53_record" "se-core-apps-wildcard" {
   type    = "A"
   ttl     = 300
   records = ["10.20.35.12"]
+}
+
+moved {
+  from = aws_route53_record.nist-int-delegation
+  to   = aws_route53_record.delegation["nist.int.massopen.cloud"]
+}
+
+moved {
+  from = aws_route53_record.hcp-nist-delegation["hcp.nist.int.massopen.cloud"]
+  to   = aws_route53_record.delegation["hcp.nist.int.massopen.cloud"]
+}
+
+moved {
+  from = aws_route53_record.hcp-nist-delegation["hcp-int.nist.int.massopen.cloud"]
+  to   = aws_route53_record.delegation["hcp-int.nist.int.massopen.cloud"]
+}
+
+moved {
+  from = aws_route53_record.bu_ist_demo_infra_delegation["hcp.bu-ist-demo.int.massopen.cloud"]
+  to   = aws_route53_record.delegation["hcp.bu-ist-demo.int.massopen.cloud"]
+}
+
+moved {
+  from = aws_route53_record.bu_ist_demo_infra_delegation["hcp-int.bu-ist-demo.int.massopen.cloud"]
+  to   = aws_route53_record.delegation["hcp-int.bu-ist-demo.int.massopen.cloud"]
+}
+
+moved {
+  from = aws_route53_record.se_prod_hub_delegation["hcp.hub.se.massopen.cloud"]
+  to   = aws_route53_record.delegation["hcp.hub.se.massopen.cloud"]
+}
+
+moved {
+  from = aws_route53_record.se_prod_hub_delegation["hcp-int.hub.se.massopen.cloud"]
+  to   = aws_route53_record.delegation["hcp-int.hub.se.massopen.cloud"]
 }
