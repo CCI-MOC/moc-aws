@@ -307,6 +307,31 @@ resource "aws_route53_record" "se-core-apps-wildcard" {
   records = ["10.20.35.12"]
 }
 
+# se-core's Tang servers
+resource "aws_route53_record" "se-core-tang1" {
+  zone_id = aws_route53_zone.this["se.massopen.cloud"].zone_id
+  name    = "tang1.se.massopen.cloud"
+  type    = "A"
+  ttl     = 300
+  records = ["10.20.35.20"]
+}
+
+resource "aws_route53_record" "se-core-tang2" {
+  zone_id = aws_route53_zone.this["se.massopen.cloud"].zone_id
+  name    = "tang2.se.massopen.cloud"
+  type    = "A"
+  ttl     = 300
+  records = ["10.20.35.21"]
+}
+
+resource "aws_route53_record" "se-core-tang3" {
+  zone_id = aws_route53_zone.this["se.massopen.cloud"].zone_id
+  name    = "tang3.se.massopen.cloud"
+  type    = "A"
+  ttl     = 300
+  records = ["10.20.35.22"]
+}
+
 moved {
   from = aws_route53_record.nist-int-delegation
   to   = aws_route53_record.delegation["nist.int.massopen.cloud"]
