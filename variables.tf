@@ -1,11 +1,13 @@
 variable "aws_account_id" {
   description = "Primary AWS account ID"
   type        = string
+  sensitive   = true
 }
 
 variable "aws_account_id_secondary" {
   description = "Secondary AWS account ID"
   type        = string
+  sensitive   = true
 }
 
 variable "wasabi_access_key" {
