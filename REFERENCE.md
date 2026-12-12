@@ -95,6 +95,8 @@
 | [aws_route53_record.zone_int_massopen_cloud](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route53_record) | resource |
 | [aws_route53_record.zone_massopen_cloud](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route53_record) | resource |
 | [aws_route53_record.zone_ocp_massopen_cloud](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route53_record) | resource |
+| [aws_route53_record.zone_reverse_204_8_159](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route53_record) | resource |
+| [aws_route53_zone.reverse_204_8_159](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route53_zone) | resource |
 | [aws_route53_zone.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route53_zone) | resource |
 | [aws_s3_bucket.oac_oidc](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket) | resource |
 | [aws_s3_bucket_policy.oac_oidc](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_policy) | resource |
@@ -140,6 +142,7 @@
 | <a name="output_identity_store_id"></a> [identity\_store\_id](#output\_identity\_store\_id) | ARN of the Identity Store instance associated with our IAM Identity Center instance. Used when creating SSO users and groups. |
 | <a name="output_oac_oidc_bucket"></a> [oac\_oidc\_bucket](#output\_oac\_oidc\_bucket) | Shared S3 bucket for OAC OpenShift cluster OIDC discovery documents |
 | <a name="output_openshift_oidc"></a> [openshift\_oidc](#output\_openshift\_oidc) | OIDC configuration for all OpenShift clusters |
+| <a name="output_reverse_204_8_159_name_servers"></a> [reverse\_204\_8\_159\_name\_servers](#output\_reverse\_204\_8\_159\_name\_servers) | Name servers to give our ISP for delegating 159.8.204.in-addr.arpa |
 | <a name="output_sso_instance_arn"></a> [sso\_instance\_arn](#output\_sso\_instance\_arn) | ARN of our AWS Identity Center instance |
 | <a name="output_wasabi_console_secrets"></a> [wasabi\_console\_secrets](#output\_wasabi\_console\_secrets) | Secrets Manager secrets containing initial console passwords for Wasabi users |
 <!-- END_TF_DOCS -->
