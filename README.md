@@ -213,6 +213,8 @@ The **Plan** workflow runs `tofu plan` to show the changes included in the pull 
 
 [conftest]: https://www.conftest.dev/
 
+Pull requests from forked repositories also run `tofu plan`, but only when the pull request's head commit is GitHub-verified and its author, its committer, and the user who opened the pull request are all active members of a team listed in [.github/trusted-teams.txt](.github/trusted-teams.txt). The plan is posted as a comment on the pull request, and that comment is updated on each push.
+
 ### Apply
 
 When changes merge to the `main` branch, the **Apply** workflow runs `tofu apply` to apply the changes against AWS.

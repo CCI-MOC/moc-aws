@@ -1,7 +1,7 @@
 name: Plan
 
 on:
-  pull_request:
+  pull_request_target:
     paths:
       - "**/*.tf"
       - "**/*.tfvars"
@@ -10,17 +10,81 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
-permissions:
-  id-token: write
-  contents: read
-
 jobs:
-  plan:
-    # This workflow cannot run on pull requests from forked repositories
-    # (because we do not want to grant access to our AWS credentials to
-    # third-party code).
-    if: github.event.pull_request.head.repo.full_name == github.repository
+  gate:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    outputs:
+      approved: ${{ steps.decide.outputs.approved }}
+      head_sha: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Generate a token
+        id: generate-token
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.ORG_MANAGER_CLIENT_ID }}
+          private-key: ${{ secrets.ORG_MANAGER_SECRET }}
+          owner: ${{ github.repository_owner }}
+
+      - name: Decide
+        id: decide
+        env:
+          GH_TOKEN: ${{ steps.generate-token.outputs.token }}
+        run: |
+          if [[ "${{ github.event.pull_request.head.repo.full_name }}" == "${{ github.repository }}" ]]; then
+            # If the pull request comes from this repository, approve.
+            echo "approved=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          set +e
+          ./scripts/check-trusted-commit.sh "${{ github.repository }}" "${{ github.event.pull_request.number }}" .github/trusted-teams.txt "${{ github.event.pull_request.user.login }}"
+          rc=$?
+          set -e
+
+          case "$rc" in
+            0)
+              # Every commit in the PR comes from a trusted contributor
+              # and is cryptographically signed; approve.
+              echo "approved=true" >> "$GITHUB_OUTPUT"
+              ;;
+            2)
+              # The PR contains a merge commit, so per-commit trust was
+              # never evaluated; skip rather than deny.
+              echo "approved=false" >> "$GITHUB_OUTPUT"
+              echo "skip_reason=merge_commits" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              # Otherwise do not run this workflow.
+              echo "approved=false" >> "$GITHUB_OUTPUT"
+              ;;
+          esac
+
+      # Only the merge-commit skip gets a comment; an outright "denied"
+      # PR gets no feedback, same as before this check existed.
+      - name: Note merge-commit skip
+        if: steps.decide.outputs.skip_reason == 'merge_commits'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "Plan skipped: this pull request contains one or more merge commits. This repository requires linear history so every commit can be individually verified; please rebase instead of merging." >skip-notice.txt
+          ./scripts/post-plan-comment.sh "${{ github.repository }}" "${{ github.event.pull_request.number }}" skip-notice.txt
+
+  plan:
+    needs: gate
+    if: needs.gate.outputs.approved == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+      pull-requests: write
     env:
       TF_CLI_ARGS: "-no-color"
       TF_IN_AUTOMATION: "true"
@@ -31,7 +95,19 @@ jobs:
       TF_VAR_b2_access_key: "${{ secrets.B2_ACCESS_KEY }}"
       TF_VAR_b2_secret_key: "${{ secrets.B2_SECRET_KEY }}"
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.gate.outputs.head_sha }}
+          persist-credentials: false
+
+      # Trusted copy of the base branch, so that the comment-posting script
+      # (which runs with a pull-requests: write token) never comes from the
+      # pull request's own tree.
+      - name: Checkout trusted base ref
+        uses: actions/checkout@v7
+        with:
+          path: trusted
+          persist-credentials: false
 
       - uses: aws-actions/configure-aws-credentials@v5
         with:
@@ -44,13 +120,47 @@ jobs:
           tofu_wrapper: false
 
       - name: TF init
-        run: |
-          tofu init
+        run: tofu init
 
       - name: TF Validate
-        run: |
-          tofu validate
+        run: tofu validate
 
-      - name: TF Plan & Policy
+      - name: TF Plan
         run: |
-          ./scripts/check-policy.sh
+          tofu plan -concise -input=false -refresh=false -lock=false -o tfplan
+
+      - name: Policy check
+        id: policy_check
+        run: ./scripts/check-policy.sh tfplan
+
+      # Generate plan.txt from tfplan (if it exists). This runs even if the
+      # previous step failed, since tfplan will exist in the event of a
+      # policy check failure.
+      - name: Capture plan text
+        if: always()
+        run: |
+          if [[ -f tfplan ]]; then
+            tofu show -no-color tfplan > plan.txt
+          fi
+
+      # Always runs (even if an earlier step, such as `tofu
+      # init`/`validate` or the policy check, failed), so the PR comment
+      # never silently keeps showing a stale plan from an earlier push.
+      - name: Post plan comment
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ needs.gate.outputs.head_sha }}
+          POLICY_OUTCOME: ${{ steps.policy_check.outcome }}
+        run: |
+          {
+            echo "Commit: $HEAD_SHA"
+            echo "Policy check: ${POLICY_OUTCOME:-not run}"
+            echo
+            if [[ -s plan.txt ]]; then
+              cat plan.txt
+            else
+              echo "Plan failed to generate — see the workflow run for details."
+            fi
+          } > plan-comment-body.txt
+          ./trusted/scripts/post-plan-comment.sh "${{ github.repository }}" "${{ github.event.pull_request.number }}" plan-comment-body.txt
