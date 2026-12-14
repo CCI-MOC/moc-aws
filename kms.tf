@@ -87,6 +87,31 @@ data "aws_iam_policy_document" "sec_logs_kms_key" {
   }
 
   statement {
+    sid    = "AllowGuardDutyUseKey"
+    effect = "Allow"
+
+    principals {
+      type        = "Service"
+      identifiers = ["guardduty.amazonaws.com"]
+    }
+
+    actions   = ["kms:GenerateDataKey"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [data.aws_caller_identity.current.account_id]
+    }
+
+    condition {
+      test     = "ArnLike"
+      variable = "aws:SourceArn"
+      values   = ["arn:${data.aws_partition.current.partition}:guardduty:*:${data.aws_caller_identity.current.account_id}:detector/*"]
+    }
+  }
+
+  statement {
     sid    = "AllowAlertingServicesUseKey"
     effect = "Allow"
 

@@ -743,19 +743,52 @@ data "aws_iam_policy_document" "logging_builder_detection_alerting" {
     resources = ["*"]
   }
 
-  # GuardDuty detector only (no findings or filters).
+  # GuardDuty detector and publishing destination only (no findings or filters).
+  # Discovery and creation actions do not support resource-level permissions.
   statement {
-    sid    = "GuardDutyBuild"
+    sid    = "GuardDutyDiscoverAndCreate"
     effect = "Allow"
     actions = [
       "guardduty:CreateDetector",
-      "guardduty:UpdateDetector",
+      "guardduty:ListDetectors",
+      "guardduty:CreatePublishingDestination",
+      "guardduty:ListPublishingDestinations",
+    ]
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "GuardDutyDetectorManage"
+    effect = "Allow"
+    actions = [
       "guardduty:GetDetector",
+      "guardduty:UpdateDetector",
+    ]
+    resources = ["arn:${data.aws_partition.current.partition}:guardduty:*:${data.aws_caller_identity.current.account_id}:detector/*"]
+  }
+
+  statement {
+    sid    = "GuardDutyPublishingDestinationManage"
+    effect = "Allow"
+    actions = [
+      "guardduty:DescribePublishingDestination",
+      "guardduty:UpdatePublishingDestination",
+    ]
+    resources = ["arn:${data.aws_partition.current.partition}:guardduty:*:${data.aws_caller_identity.current.account_id}:detector/*/publishingdestination/*"]
+  }
+
+  statement {
+    sid    = "GuardDutyTags"
+    effect = "Allow"
+    actions = [
       "guardduty:TagResource",
       "guardduty:UntagResource",
       "guardduty:ListTagsForResource",
     ]
-    resources = ["*"]
+    resources = [
+      "arn:${data.aws_partition.current.partition}:guardduty:*:${data.aws_caller_identity.current.account_id}:detector/*",
+      "arn:${data.aws_partition.current.partition}:guardduty:*:${data.aws_caller_identity.current.account_id}:detector/*/publishingdestination/*",
+    ]
   }
 
   # Inspector v2 enabler only (no findings or filters).
@@ -946,10 +979,22 @@ data "aws_iam_policy_document" "logging_builder_teardown" {
   }
 
   statement {
-    sid    = "DetectorsDestroy"
+    sid    = "GuardDutyDestroy"
     effect = "Allow"
     actions = [
       "guardduty:DeleteDetector",
+      "guardduty:DeletePublishingDestination",
+    ]
+    resources = [
+      "arn:${data.aws_partition.current.partition}:guardduty:*:${data.aws_caller_identity.current.account_id}:detector/*",
+      "arn:${data.aws_partition.current.partition}:guardduty:*:${data.aws_caller_identity.current.account_id}:detector/*/publishingdestination/*",
+    ]
+  }
+
+  statement {
+    sid    = "DetectorsDestroy"
+    effect = "Allow"
+    actions = [
       "inspector2:Disable",
       "access-analyzer:DeleteAnalyzer",
       "securityhub:DeleteFindingAggregator",
