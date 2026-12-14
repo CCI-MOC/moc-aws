@@ -791,13 +791,31 @@ data "aws_iam_policy_document" "logging_builder_detection_alerting" {
     ]
   }
 
-  # Inspector v2 enabler only (no findings or filters).
+  # Inspector v2 enabler and findings report generation (console and API).
   statement {
     sid    = "Inspector2Build"
     effect = "Allow"
     actions = [
       "inspector2:Enable",
       "inspector2:BatchGetAccountStatus",
+      "inspector2:ListFindings",
+      "inspector2:CreateFindingsReport",
+      "inspector2:GetFindingsReportStatus",
+      "inspector2:CancelFindingsReport",
+    ]
+    resources = ["*"]
+  }
+
+  # Console pickers for the Inspector report destination bucket and KMS key.
+  # s3:GetBucketLocation and kms:DescribeKey are already granted with resource
+  # scoping in logging_builder_storage_recording; only the account-level list
+  # actions are needed here.
+  statement {
+    sid    = "Inspector2ReportDestinationPickers"
+    effect = "Allow"
+    actions = [
+      "s3:ListAllMyBuckets",
+      "kms:ListAliases",
     ]
     resources = ["*"]
   }
@@ -1030,6 +1048,21 @@ data "aws_iam_policy_document" "logging_builder_teardown" {
   }
 }
 
+# Detachable validation policy (attach in test; detach in production).
+# Allows generating synthetic GuardDuty sample findings to validate the
+# detection/alerting pipeline. Keep out of production to avoid flooding
+# alerting with synthetic HIGH-severity findings.
+data "aws_iam_policy_document" "logging_builder_validation" {
+  statement {
+    sid    = "GuardDutySampleFindings"
+    effect = "Allow"
+    actions = [
+      "guardduty:CreateSampleFindings",
+    ]
+    resources = ["arn:${data.aws_partition.current.partition}:guardduty:*:${data.aws_caller_identity.current.account_id}:detector/*"]
+  }
+}
+
 resource "aws_iam_policy" "logging_builder_storage_recording" {
   name   = "LoggingBuilderStorageAndRecording"
   policy = data.aws_iam_policy_document.logging_builder_storage_recording.json
@@ -1045,6 +1078,11 @@ resource "aws_iam_policy" "logging_builder_teardown" {
   policy = data.aws_iam_policy_document.logging_builder_teardown.json
 }
 
+resource "aws_iam_policy" "logging_builder_validation" {
+  name   = "LoggingBuilderValidation"
+  policy = data.aws_iam_policy_document.logging_builder_validation.json
+}
+
 # -----------------------------------------------------------------------------
 # SSO – LoggingBuilderAccess permission set
 # -----------------------------------------------------------------------------
@@ -1058,7 +1096,8 @@ module "logging_builder_access" {
     storage_recording  = aws_iam_policy.logging_builder_storage_recording.name
     detection_alerting = aws_iam_policy.logging_builder_detection_alerting.name
     # Detach in production after initial deployment / validation.
-    teardown = aws_iam_policy.logging_builder_teardown.name
+    teardown   = aws_iam_policy.logging_builder_teardown.name
+    validation = aws_iam_policy.logging_builder_validation.name
   }
   assignments = {
     moc_aws_logging_builders = {
