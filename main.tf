@@ -27,8 +27,7 @@ provider "aws" {
 }
 
 module "github-oidc" {
-  source         = "./modules/github-oidc"
-  dns_policy_arn = aws_iam_policy.route53_records.arn
+  source = "./modules/github-oidc"
 
   consumer_repos = {
     moc-keycloak = {

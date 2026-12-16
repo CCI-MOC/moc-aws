@@ -1,8 +1,3 @@
-variable "dns_policy_arn" {
-  description = "ARN of the managed IAM policy for Route53 record management"
-  type        = string
-}
-
 variable "state_bucket" {
   description = "Name of the S3 bucket holding OpenTofu state"
   type        = string
