@@ -878,7 +878,7 @@ data "aws_iam_policy_document" "logging_builder_detection_alerting" {
     resources = ["arn:${data.aws_partition.current.partition}:sns:*:${data.aws_caller_identity.current.account_id}:${local.sec_prefix}-*"]
   }
 
-  # EventBridge rules and targets IaC.
+  # EventBridge rules, targets, connections, and API destinations IaC.
   statement {
     sid    = "EventBridgeBuild"
     effect = "Allow"
@@ -894,11 +894,68 @@ data "aws_iam_policy_document" "logging_builder_detection_alerting" {
       "events:TagResource",
       "events:UntagResource",
       "events:ListTagsForResource",
+      "events:CreateConnection",
+      "events:UpdateConnection",
+      "events:DeleteConnection",
+      "events:DescribeConnection",
+      "events:CreateApiDestination",
+      "events:UpdateApiDestination",
+      "events:DeleteApiDestination",
+      "events:DescribeApiDestination",
     ]
-    resources = ["arn:${data.aws_partition.current.partition}:events:*:${data.aws_caller_identity.current.account_id}:rule/${local.sec_prefix}-*"]
+    resources = [
+      "arn:${data.aws_partition.current.partition}:events:*:${data.aws_caller_identity.current.account_id}:rule/${local.sec_prefix}-*",
+      "arn:${data.aws_partition.current.partition}:events:*:${data.aws_caller_identity.current.account_id}:connection/${local.sec_prefix}-*",
+      "arn:${data.aws_partition.current.partition}:events:*:${data.aws_caller_identity.current.account_id}:api-destination/${local.sec_prefix}-*",
+    ]
   }
 
-  # Scoped read-only and PassRole IAM for AWS-managed service-linked roles.
+  # EventBridge-managed connection secrets only (Slack API destination).
+  statement {
+    sid    = "SecretsManagerApiDestinationsBuild"
+    effect = "Allow"
+    actions = [
+      "secretsmanager:CreateSecret",
+      "secretsmanager:UpdateSecret",
+      "secretsmanager:DeleteSecret",
+      "secretsmanager:GetSecretValue",
+      "secretsmanager:PutSecretValue",
+    ]
+    resources = ["arn:${data.aws_partition.current.partition}:secretsmanager:*:${data.aws_caller_identity.current.account_id}:secret:events!connection/${local.sec_prefix}-*"]
+  }
+
+  # EventBridge SQS DLQ and CloudWatch delivery-failure alarms (meta-monitoring).
+  statement {
+    sid    = "SQSMetaMonitoringBuild"
+    effect = "Allow"
+    actions = [
+      "sqs:CreateQueue",
+      "sqs:DeleteQueue",
+      "sqs:GetQueueAttributes",
+      "sqs:SetQueueAttributes",
+      "sqs:GetQueueUrl",
+      "sqs:ListQueueTags",
+      "sqs:TagQueue",
+      "sqs:UntagQueue",
+    ]
+    resources = ["arn:${data.aws_partition.current.partition}:sqs:*:${data.aws_caller_identity.current.account_id}:${local.sec_prefix}-*"]
+  }
+
+  statement {
+    sid    = "CloudWatchAlarmsMetaMonitoringBuild"
+    effect = "Allow"
+    actions = [
+      "cloudwatch:PutMetricAlarm",
+      "cloudwatch:DeleteAlarms",
+      "cloudwatch:DescribeAlarms",
+      "cloudwatch:ListTagsForResource",
+      "cloudwatch:TagResource",
+      "cloudwatch:UntagResource",
+    ]
+    resources = ["arn:${data.aws_partition.current.partition}:cloudwatch:*:${data.aws_caller_identity.current.account_id}:alarm:${local.sec_prefix}-*"]
+  }
+
+  # Scoped read-only and PassRole IAM for SLRs and pre-created Slack invocation role.
   statement {
     sid    = "IAMReadBaselineSLRs"
     effect = "Allow"
@@ -913,6 +970,7 @@ data "aws_iam_policy_document" "logging_builder_detection_alerting" {
     resources = [
       "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/aws-service-role/config.amazonaws.com/AWSServiceRoleForConfig",
       "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/aws-service-role/malware-protection.guardduty.amazonaws.com/AWSServiceRoleForAmazonGuardDutyMalwareProtection",
+      aws_iam_role.sec_eventbridge_slack.arn,
     ]
   }
 
@@ -926,6 +984,19 @@ data "aws_iam_policy_document" "logging_builder_detection_alerting" {
       test     = "StringEquals"
       variable = "iam:PassedToService"
       values   = ["config.amazonaws.com"]
+    }
+  }
+
+  statement {
+    sid       = "IAMPassSlackRole"
+    effect    = "Allow"
+    actions   = ["iam:PassRole"]
+    resources = [aws_iam_role.sec_eventbridge_slack.arn]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PassedToService"
+      values   = ["events.amazonaws.com"]
     }
   }
 
@@ -946,6 +1017,8 @@ data "aws_iam_policy_document" "logging_builder_detection_alerting" {
         "agentless.inspector2.amazonaws.com",
         "securityhub.amazonaws.com",
         "access-analyzer.amazonaws.com",
+        "route53resolver.amazonaws.com",
+        "apidestinations.events.amazonaws.com",
       ]
     }
   }
@@ -1061,6 +1134,37 @@ data "aws_iam_policy_document" "logging_builder_validation" {
     ]
     resources = ["arn:${data.aws_partition.current.partition}:guardduty:*:${data.aws_caller_identity.current.account_id}:detector/*"]
   }
+}
+
+# Pre-created EventBridge-to-Slack invocation role (avoids granting CreateRole/PutRolePolicy).
+resource "aws_iam_role" "sec_eventbridge_slack" {
+  name = "${local.sec_prefix}-eventbridge-slack"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "events.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+      Condition = {
+        StringEquals = { "aws:SourceAccount" = data.aws_caller_identity.current.account_id }
+        ArnLike      = { "aws:SourceArn" = "arn:${data.aws_partition.current.partition}:events:*:${data.aws_caller_identity.current.account_id}:rule/${local.sec_prefix}-*" }
+      }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "sec_eventbridge_slack" {
+  name = "${local.sec_prefix}-eventbridge-slack"
+  role = aws_iam_role.sec_eventbridge_slack.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid      = "InvokeSlackApiDestination"
+      Effect   = "Allow"
+      Action   = "events:InvokeApiDestination"
+      Resource = "arn:${data.aws_partition.current.partition}:events:*:${data.aws_caller_identity.current.account_id}:api-destination/${local.sec_prefix}-*"
+    }]
+  })
 }
 
 resource "aws_iam_policy" "logging_builder_storage_recording" {
