@@ -22,7 +22,9 @@ resource "aws_route53_zone" "reverse_204_8_159" {
 locals {
   # One PTR record per address. The record for 204.8.159.10 would be:
   # { name = "10.159.8.204.in-addr.arpa", type = "PTR", ttl = 300, records = ["host.massopen.cloud."] },
-  zone_records_reverse_204_8_159 = []
+  zone_records_reverse_204_8_159 = [
+    { name = "255.159.8.204.in-addr.arpa", type = "PTR", ttl = 300, records = ["moc-vpn-1.massopen.cloud."] },
+  ]
 }
 
 resource "aws_route53_record" "zone_reverse_204_8_159" {

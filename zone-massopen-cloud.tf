@@ -35,6 +35,7 @@ locals {
     { name = "moc-esi.massopen.cloud", type = "A", ttl = 120, records = ["129.10.5.153"] },
     { name = "_acme-challenge.moc-esi.massopen.cloud", type = "TXT", ttl = 120, records = ["wFjvejnIn3UfWRhm4WDQJzVpCWBG7mMw3GJaj84F2kc"] },
     { name = "moc-fw-1.massopen.cloud", type = "A", ttl = 120, records = ["129.10.5.5"] },
+    { name = "moc-vpn-1.massopen.cloud", type = "A", ttl = 300, records = ["204.8.159.255"] },
     { name = "api.moc-infra.massopen.cloud", type = "A", ttl = 120, records = ["172.16.0.100"] },
     { name = "*.apps.moc-infra.massopen.cloud", type = "A", ttl = 120, records = ["172.16.0.101"] },
     { name = "fw.net.massopen.cloud", type = "A", ttl = 120, records = ["129.10.5.1"] },
