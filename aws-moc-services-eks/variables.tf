@@ -77,9 +77,9 @@ variable "cluster_admins" {
 }
 
 variable "control_plane_log_types" {
-  description = "EKS control plane log types to enable. \"api\" is required by the CloudWatch Observability add-on's K8s API log analysis; audit, authenticator, controllerManager, and scheduler are optional extras (each adds cost)."
+  description = "EKS control plane log types to enable. \"api\" feeds the CloudWatch Observability add-on's K8s API log analysis; audit (forensics/compliance) and authenticator (failed auth attempts) are enabled by default; controllerManager and scheduler are optional extras (each type adds cost)."
   type        = list(string)
-  default     = ["api"]
+  default     = ["api", "audit", "authenticator"]
 }
 
 variable "secrets_reader_namespace" {
