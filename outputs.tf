@@ -19,12 +19,6 @@ output "github_actions_admin_role_arn" {
   sensitive   = true
 }
 
-output "github_actions_dns_role_arn" {
-  value       = module.github-oidc.github_actions_dns_role_arn
-  description = "Set AWS_ROLE_ARN to this value for GitHub workflows that interact only with Route53"
-  sensitive   = true
-}
-
 output "github_actions_consumer_role_arns" {
   value       = module.github-oidc.github_actions_consumer_role_arns
   description = "Map of consumer repo key to its reduced-privilege GitHub Actions role ARN; set AWS_ROLE_ARN in the consuming repo to the matching entry"
