@@ -15,7 +15,13 @@ output "identity_store_id" {
 }
 output "github_actions_admin_role_arn" {
   value       = module.github-oidc.github_actions_admin_role_arn
-  description = "Set AWS_ROLE_ARN to this value for GitHub workflows that require administrative access"
+  description = "Set AWS_ROLE_ARN to this value for GitHub workflows that require administrative access to AWS"
+  sensitive   = true
+}
+
+output "github_actions_plan_role_arn" {
+  value       = module.github-oidc.github_actions_plan_role_arn
+  description = "Set AWS_PLAN_ROLE_ARN to this value in moc-aws for workflows that require read-only access to AWS"
   sensitive   = true
 }
 

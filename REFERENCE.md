@@ -138,8 +138,9 @@
 | Name | Description |
 | ---- | ----------- |
 | <a name="output_b2_application_keys"></a> [b2\_application\_keys](#output\_b2\_application\_keys) | Secrets Manager secrets containing B2 application keys |
-| <a name="output_github_actions_admin_role_arn"></a> [github\_actions\_admin\_role\_arn](#output\_github\_actions\_admin\_role\_arn) | Set AWS\_ROLE\_ARN to this value for GitHub workflows that require administrative access |
+| <a name="output_github_actions_admin_role_arn"></a> [github\_actions\_admin\_role\_arn](#output\_github\_actions\_admin\_role\_arn) | Set AWS\_ROLE\_ARN to this value for GitHub workflows that require administrative access to AWS |
 | <a name="output_github_actions_consumer_role_arns"></a> [github\_actions\_consumer\_role\_arns](#output\_github\_actions\_consumer\_role\_arns) | Map of consumer repo key to its reduced-privilege GitHub Actions role ARN; set AWS\_ROLE\_ARN in the consuming repo to the matching entry |
+| <a name="output_github_actions_plan_role_arn"></a> [github\_actions\_plan\_role\_arn](#output\_github\_actions\_plan\_role\_arn) | Set AWS\_PLAN\_ROLE\_ARN to this value in moc-aws for workflows that require read-only access to AWS |
 | <a name="output_iam_user_access_keys"></a> [iam\_user\_access\_keys](#output\_iam\_user\_access\_keys) | Show names, access key ids, and corresponding secret ARN for all managed iam users |
 | <a name="output_iam_user_smtp_access_keys"></a> [iam\_user\_smtp\_access\_keys](#output\_iam\_user\_smtp\_access\_keys) | Show names, access key ids, and corresponding secret ARN for all managed iam users with SMTP credentials |
 | <a name="output_identity_store_id"></a> [identity\_store\_id](#output\_identity\_store\_id) | ARN of the Identity Store instance associated with our IAM Identity Center instance. Used when creating SSO users and groups. |
