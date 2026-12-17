@@ -79,7 +79,7 @@ locals {
       given_name   = "Schlessman"
       family_name  = "Jason"
       email        = "jschless@redhat.com"
-      groups       = ["moc-aws-secrets-manager-operators", "moc-aws-cluster-operators"]
+      groups       = ["moc-aws-secrets-manager-operators", "moc-aws-cluster-operators", "moc-tofu-makers"]
     }
     "tschwesi" = {
       display_name = "Thorsten Schwesig"
