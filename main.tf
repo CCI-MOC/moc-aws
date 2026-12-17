@@ -27,7 +27,8 @@ provider "aws" {
 }
 
 module "github-oidc" {
-  source = "./modules/github-oidc"
+  source               = "./modules/github-oidc"
+  plan_only_policy_arn = aws_iam_policy.plan_only.arn
 
   consumer_repos = {
     moc-keycloak = {

@@ -1,3 +1,8 @@
+variable "plan_only_policy_arn" {
+  description = "ARN of the customer-managed PlanOnly IAM policy (read-only access needed for `tofu plan`, beyond ViewOnlyAccess)"
+  type        = string
+}
+
 variable "state_bucket" {
   description = "Name of the S3 bucket holding OpenTofu state"
   type        = string
