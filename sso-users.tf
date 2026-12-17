@@ -16,7 +16,7 @@ locals {
       given_name   = "Meera"
       family_name  = "Malhotra"
       email        = "memalhot@redhat.com"
-      groups       = ["moc-aws-secrets-manager-operators"]
+      groups       = ["moc-aws-secrets-manager-operators", "moc-aws-cluster-operators"]
     }
     "naved" = {
       display_name = "Naved Ansari"
