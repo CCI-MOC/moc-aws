@@ -1,0 +1,21 @@
+name: Plan (eks)
+
+# aws-moc-services-eks is a separate OpenTofu project with its own state
+# and lifecycle; it gets its own trigger/concurrency group so it doesn't
+# fire or serialize with the root project's plan.yaml.
+on:
+  pull_request_target:
+    paths:
+      - "aws-moc-services-eks/**/*.tf"
+      - "aws-moc-services-eks/**/*.tfvars"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    uses: ./.github/workflows/tofu-plan.yaml
+    with:
+      working-directory: aws-moc-services-eks
+    secrets: inherit
