@@ -24,6 +24,12 @@ resource "aws_eks_cluster" "cluster" {
   version  = var.kubernetes_version
   role_arn = aws_iam_role.cluster.arn
 
+  # EKS creates the aws/eks/<cluster>/cluster log group automatically.
+  # Default types (var.control_plane_log_types): api (feeds the CloudWatch
+  # Observability add-on's K8s API log analysis if Application Signals is ever
+  # enabled; see cloudwatch-observability.tf), audit, and authenticator.
+  enabled_cluster_log_types = var.control_plane_log_types
+
   vpc_config {
     subnet_ids              = concat(values(aws_subnet.public)[*].id, values(aws_subnet.private)[*].id)
     endpoint_private_access = true
