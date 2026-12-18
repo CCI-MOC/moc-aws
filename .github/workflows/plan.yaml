@@ -99,6 +99,7 @@ jobs:
         with:
           ref: ${{ needs.gate.outputs.head_sha }}
           persist-credentials: false
+          allow-unsafe-pr-checkout: true
 
       # Trusted copy of the base branch, so that the comment-posting script
       # (which runs with a pull-requests: write token) never comes from the
