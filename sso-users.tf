@@ -9,7 +9,7 @@ locals {
       given_name   = "Lars"
       family_name  = "Kellogg-Stedman"
       email        = "lars@redhat.com"
-      groups       = ["moc-aws-admins"]
+      groups       = ["moc-aws-admins", "moc-tofu-makers"]
     }
     "memalhot" = {
       display_name = "Meera Malhotra"
