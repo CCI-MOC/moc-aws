@@ -1,0 +1,72 @@
+name: Tofu Apply (reusable)
+
+# Shared apply logic for every OpenTofu project in this repository. Each
+# project gets its own thin caller workflow (e.g. apply.yaml,
+# apply-eks.yaml) that sets the path trigger and `working-directory`
+# input; the actual init/plan/policy/apply steps live here so adding a
+# new project only requires a new caller, not a copy of this logic.
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory (relative to the repo root) of the OpenTofu project to apply.
+        type: string
+        default: "."
+      policy-dir:
+        description: Directory (relative to the repo root) of the conftest policies to check the plan against.
+        type: string
+        default: "policy"
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      TF_CLI_ARGS: "-no-color"
+      TF_IN_AUTOMATION: "true"
+      TF_VAR_aws_account_id: ${{ secrets.AWS_ACCOUNT_ID }}
+      TF_VAR_aws_account_id_secondary: ${{ secrets.AWS_ACCOUNT_ID_SECONDARY }}
+      TF_VAR_wasabi_access_key: "${{ secrets.WASABI_ACCESS_KEY }}"
+      TF_VAR_wasabi_secret_key: "${{ secrets.WASABI_SECRET_KEY }}"
+      TF_VAR_b2_access_key: "${{ secrets.B2_ACCESS_KEY }}"
+      TF_VAR_b2_secret_key: "${{ secrets.B2_SECRET_KEY }}"
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Setup OpenTofu
+        uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_wrapper: false
+
+      - name: TF init
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          tofu init
+
+      - name: TF Validate
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          tofu validate
+
+      - name: TF Plan
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          tofu plan -concise -input=false -lock=false -out tfplan
+
+      - name: Check policy
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          "$GITHUB_WORKSPACE/scripts/check-policy.sh" tfplan "$GITHUB_WORKSPACE/${{ inputs.policy-dir }}"
+
+      - name: TF Apply
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          tofu apply -concise -auto-approve tfplan

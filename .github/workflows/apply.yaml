@@ -1,5 +1,8 @@
 name: Apply
 
+# Root OpenTofu project. Other projects (e.g. aws-moc-services-eks) have
+# their own apply-*.yaml caller and are excluded here so this workflow
+# doesn't double up with theirs.
 on:
   workflow_dispatch:
   # schedule:
@@ -8,6 +11,7 @@ on:
     paths:
       - "**/*.tf"
       - "**/*.tfvars"
+      - "!aws-moc-services-eks/**"
     branches:
       - main
 
@@ -15,51 +19,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
-permissions:
-  id-token: write
-  contents: read
-
 jobs:
   apply:
-    runs-on: ubuntu-latest
-    env:
-      TF_CLI_ARGS: "-no-color"
-      TF_IN_AUTOMATION: "true"
-      TF_VAR_aws_account_id: ${{ secrets.AWS_ACCOUNT_ID }}
-      TF_VAR_aws_account_id_secondary: ${{ secrets.AWS_ACCOUNT_ID_SECONDARY }}
-      TF_VAR_wasabi_access_key: "${{ secrets.WASABI_ACCESS_KEY }}"
-      TF_VAR_wasabi_secret_key: "${{ secrets.WASABI_SECRET_KEY }}"
-      TF_VAR_b2_access_key: "${{ secrets.B2_ACCESS_KEY }}"
-      TF_VAR_b2_secret_key: "${{ secrets.B2_SECRET_KEY }}"
-    steps:
-      - uses: actions/checkout@v6
-
-      - uses: aws-actions/configure-aws-credentials@v5
-        with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: us-east-1
-
-      - name: Setup OpenTofu
-        uses: opentofu/setup-opentofu@v2
-        with:
-          tofu_wrapper: false
-
-      - name: TF init
-        run: |
-          tofu init
-
-      - name: TF Validate
-        run: |
-          tofu validate
-
-      - name: TF Plan
-        run: |
-          tofu plan -concise -input=false -lock=false -out tfplan
-
-      - name: Check policy
-        run: |
-          ./scripts/check-policy.sh tfplan
-
-      - name: TF Apply
-        run: |
-          tofu apply -concise -auto-approve tfplan
+    uses: ./.github/workflows/tofu-apply.yaml
+    with:
+      working-directory: "."
+    secrets: inherit
