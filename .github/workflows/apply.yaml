@@ -54,7 +54,7 @@ jobs:
 
       - name: TF Plan
         run: |
-          tofu plan -concise -input=false -lock=false -o tfplan
+          tofu plan -concise -input=false -lock=false -out tfplan
 
       - name: Check policy
         run: |
